@@ -7,6 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -580,6 +581,12 @@
                             <span id="planWeekLabel" class="text-sm font-bold text-slate-800 min-w-[10rem] text-center"></span>
                             <button type="button" onclick="shiftPlanWeek(1)" class="btn-press bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl text-xs font-semibold"><i class="fa-solid fa-chevron-left"></i></button>
                             <button type="button" onclick="shiftPlanWeek(0)" class="btn-press bg-blue-50 text-blue-700 hover:bg-blue-100 px-3 py-2 rounded-xl text-xs font-semibold border border-blue-100">השבוע הנוכחי</button>
+                            <button type="button" onclick="exportPlanImage('check')" class="btn-press bg-sky-600 hover:bg-sky-700 text-white px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                                <i class="fa-solid fa-image"></i> תמונה צ'ק
+                            </button>
+                            <button type="button" onclick="exportPlanImage('kad')" class="btn-press bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                                <i class="fa-solid fa-image"></i> תמונה כ.ד
+                            </button>
                         </div>
                     </div>
                     <p id="planHint" class="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 hidden"></p>
@@ -2365,6 +2372,87 @@
             const { error } = await sb.from('work_plan_items').delete().eq('id', id);
             if (error) return alert('שגיאה במחיקה: ' + error.message);
             loadWorkPlan();
+        }
+
+        /** בונה טבלה נקייה בסגנון התוכנית ומייצא לתמונת PNG */
+        async function exportPlanImage(teamId) {
+            if (typeof html2canvas === 'undefined') {
+                return alert('ספריית יצירת תמונה לא נטענה. בדוק אינטרנט ורענן.');
+            }
+            ensurePlanWeek();
+            const team = PLAN_TEAMS.find(t => t.id === teamId);
+            if (!team) return;
+            const title = teamId === 'check' ? 'צוות ית"ד - צ\'ק' : 'צוות ית"ד - כ.ד';
+            const headerBg = teamId === 'check' ? '#0284c7' : '#047857';
+            const weekLabel = formatPlanWeekLabel(planWeekStart);
+
+            let html = `
+            <div style="direction:rtl;font-family:Arial,Helvetica,sans-serif;background:#fff;padding:16px;width:900px;color:#111">
+              <div style="background:${headerBg};color:#fff;text-align:center;font-weight:bold;font-size:20px;padding:12px 8px;border-radius:6px 6px 0 0">
+                ${title}
+              </div>
+              <div style="text-align:center;font-size:13px;color:#334155;padding:8px 0 12px">שבוע ${weekLabel}</div>`;
+
+            PLAN_DAYS.forEach(day => {
+                const rows = planItems.filter(r => r.team === teamId && Number(r.day_index) === day.i);
+                if (!rows.length) return; // רק ימים עם תוכן – כמו בתמונות שלך
+                html += `
+                <div style="background:#86efac;color:#14532d;font-weight:bold;font-size:14px;padding:8px 10px;margin-top:8px;border:1px solid #bbf7d0">
+                  ${day.label} - ית"ד
+                </div>
+                <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:4px">
+                  <thead>
+                    <tr style="background:#e0f2fe">
+                      <th style="border:1px solid #94a3b8;padding:6px 8px;width:48px">מס"ד</th>
+                      <th style="border:1px solid #94a3b8;padding:6px 8px;width:90px">חטמ"ר</th>
+                      <th style="border:1px solid #94a3b8;padding:6px 8px">שם האתר</th>
+                      <th style="border:1px solid #94a3b8;padding:6px 8px">תקלה</th>
+                      <th style="border:1px solid #94a3b8;padding:6px 8px">הערות</th>
+                    </tr>
+                  </thead>
+                  <tbody>`;
+                rows.forEach((r, idx) => {
+                    html += `
+                    <tr>
+                      <td style="border:1px solid #94a3b8;padding:6px 8px;text-align:center">${idx + 1}</td>
+                      <td style="border:1px solid #94a3b8;padding:6px 8px">${esc(r.region || '')}</td>
+                      <td style="border:1px solid #94a3b8;padding:6px 8px;font-weight:600">${esc(r.site_name || '')}</td>
+                      <td style="border:1px solid #94a3b8;padding:6px 8px">${esc(r.problem || '')}</td>
+                      <td style="border:1px solid #94a3b8;padding:6px 8px">${esc(r.notes || '')}</td>
+                    </tr>`;
+                });
+                html += `</tbody></table>`;
+            });
+
+            const hasAny = planItems.some(r => r.team === teamId);
+            if (!hasAny) {
+                html += `<div style="padding:24px;text-align:center;color:#64748b">אין שורות בתוכנית לצוות זה בשבוע הנבחר</div>`;
+            }
+            html += `</div>`;
+
+            const wrap = document.createElement('div');
+            wrap.style.cssText = 'position:fixed;left:-9999px;top:0;z-index:-1';
+            wrap.innerHTML = html;
+            document.body.appendChild(wrap);
+            const target = wrap.firstElementChild;
+            try {
+                toast('יוצר תמונה...');
+                const canvas = await html2canvas(target, {
+                    backgroundColor: '#ffffff',
+                    scale: 2,
+                    useCORS: true
+                });
+                const a = document.createElement('a');
+                a.download = `תוכנית_${teamId === 'check' ? 'צק' : 'כד'}_${planWeekStart}.png`;
+                a.href = canvas.toDataURL('image/png');
+                a.click();
+                toast('התמונה הורדה · אפשר לשתף בוואטסאפ');
+            } catch (e) {
+                console.error(e);
+                alert('שגיאה ביצירת תמונה: ' + e.message);
+            } finally {
+                wrap.remove();
+            }
         }
 
         /* ----- בנק תקלות לשיבוץ לתוכנית ----- */

@@ -311,6 +311,11 @@
                         <i class="fa-solid fa-map-location-dot opacity-80"></i>
                         <span>מפה</span>
                     </button>
+                    <button type="button" onclick="switchTab('plan')" id="tabPlan"
+                            class="tab-btn py-3 px-3.5 md:px-4 text-slate-400 hover:text-white font-medium text-xs md:text-sm flex items-center gap-2 whitespace-nowrap">
+                        <i class="fa-solid fa-calendar-week opacity-80"></i>
+                        <span>תוכנית שבועית</span>
+                    </button>
                     <button type="button" onclick="switchTab('users')" id="tabUsers"
                             class="tab-btn py-3 px-3.5 md:px-4 text-slate-400 hover:text-white font-medium text-xs md:text-sm hidden items-center gap-2 whitespace-nowrap">
                         <i class="fa-solid fa-users-gear opacity-80"></i>
@@ -559,6 +564,53 @@
                         <div id="mapContainer" class="w-full border border-slate-200 overflow-hidden"></div>
                     </div>
                     <p id="mapHint" class="text-xs text-slate-400 text-center"></p>
+                </div>
+            </div>
+
+            <!-- ========== Weekly work plan ========== -->
+            <div id="viewPlan" class="space-y-5 hidden">
+                <div class="bg-white p-4 md:p-5 rounded-2xl shadow-soft border border-slate-100 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-lg md:text-xl font-bold text-slate-900">תוכנית עבודה שבועית</h2>
+                            <p class="text-xs md:text-sm text-slate-500 mt-0.5">נפרד מקריאות שירות · שני צוותים: צ'ק וכ.ד</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="shiftPlanWeek(-1)" class="btn-press bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl text-xs font-semibold"><i class="fa-solid fa-chevron-right"></i></button>
+                            <span id="planWeekLabel" class="text-sm font-bold text-slate-800 min-w-[10rem] text-center"></span>
+                            <button type="button" onclick="shiftPlanWeek(1)" class="btn-press bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl text-xs font-semibold"><i class="fa-solid fa-chevron-left"></i></button>
+                            <button type="button" onclick="shiftPlanWeek(0)" class="btn-press bg-blue-50 text-blue-700 hover:bg-blue-100 px-3 py-2 rounded-xl text-xs font-semibold border border-blue-100">השבוע הנוכחי</button>
+                        </div>
+                    </div>
+                    <p id="planHint" class="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 hidden"></p>
+                </div>
+
+                <!-- Fault bank – waiting to be scheduled into the week plan -->
+                <div class="bg-white rounded-2xl shadow-soft border border-slate-100 overflow-hidden">
+                    <div class="bg-amber-500 text-white px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <div class="font-bold text-sm md:text-base">בנק תקלות לשיבוץ</div>
+                            <div class="text-amber-100 text-xs mt-0.5">תקלות שממתינות לשיבוץ לתוכנית · לא קשור לקריאות שירות</div>
+                        </div>
+                        <button type="button" id="addBankBtn" onclick="addBankItem()"
+                                class="btn-press bg-white text-amber-700 hover:bg-amber-50 px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm">
+                            <i class="fa-solid fa-plus"></i> פתח תקלה לבנק
+                        </button>
+                    </div>
+                    <div id="planBankList" class="p-3 overflow-x-auto">
+                        <p class="text-xs text-slate-400 text-center py-4">טוען...</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+                    <div class="bg-white rounded-2xl shadow-soft border border-slate-100 overflow-hidden">
+                        <div class="bg-sky-600 text-white px-4 py-3 font-bold text-sm md:text-base text-center">צוות ית"ד - צ'ק</div>
+                        <div id="planTeamCheck" class="p-3 space-y-4"></div>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-soft border border-slate-100 overflow-hidden">
+                        <div class="bg-emerald-700 text-white px-4 py-3 font-bold text-sm md:text-base text-center">צוות ית"ד - כ.ד</div>
+                        <div id="planTeamKad" class="p-3 space-y-4"></div>
+                    </div>
                 </div>
             </div>
 
@@ -1305,7 +1357,7 @@
         /* ---------- Tabs / filters ---------- */
         function switchTab(tab) {
             if ((tab === 'log' || tab === 'sites') && !isAdmin()) tab = 'board';
-            const tabs = ['Board', 'Log', 'Sites', 'Map', 'Users'];
+            const tabs = ['Board', 'Log', 'Sites', 'Map', 'Plan', 'Users'];
             tabs.forEach(t => {
                 const el = $(`tab${t}`);
                 if (!el) return;
@@ -1325,6 +1377,7 @@
                 $('tabUsers').classList.add('flex');
             }
             if ($('tabMap')) { $('tabMap').classList.remove('hidden'); $('tabMap').classList.add('flex'); }
+            if ($('tabPlan')) { $('tabPlan').classList.remove('hidden'); $('tabPlan').classList.add('flex'); }
             $('viewSites').classList.toggle('hidden', tab !== 'sites');
             if (tab === 'sites') renderSites();
             $('viewLog').classList.toggle('hidden', tab !== 'log');
@@ -1332,9 +1385,11 @@
             $('viewBoard').classList.toggle('hidden', tab !== 'board');
             $('viewUsers').classList.toggle('hidden', tab !== 'users');
             if ($('viewMap')) $('viewMap').classList.toggle('hidden', tab !== 'map');
+            if ($('viewPlan')) $('viewPlan').classList.toggle('hidden', tab !== 'plan');
             if (tab === 'board') renderCalls();
             if (tab === 'users') loadUsers().then(renderUsers);
             if (tab === 'map') initMap();
+            if (tab === 'plan') { loadWorkPlan(); loadPlanBank(); }
         }
         function setCategoryFilter(cat) {
             currentCategoryFilter = cat;
@@ -2091,7 +2146,315 @@
         }
 
 
-                // חזרה מקישור האימות במייל
+        /* ---------- Weekly work plan (separate from calls) ---------- */
+        const PLAN_DAYS = [
+            { i: 0, label: "יום א'" },
+            { i: 1, label: "יום ב'" },
+            { i: 2, label: "יום ג'" },
+            { i: 3, label: "יום ד'" },
+            { i: 4, label: "יום ה'" },
+            { i: 5, label: "יום ו'" },
+            { i: 6, label: "שבת" }
+        ];
+        const PLAN_TEAMS = [
+            { id: 'check', title: 'צ\'ק', el: 'planTeamCheck' },
+            { id: 'kad', title: 'כ.ד', el: 'planTeamKad' }
+        ];
+        let planWeekStart = null; // Sunday YYYY-MM-DD
+        let planItems = [];
+        let planBank = []; // תקלות ממתינות לשיבוץ
+
+        function startOfWeekSunday(d) {
+            const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            const day = x.getDay(); // 0=Sun
+            x.setDate(x.getDate() - day);
+            return x;
+        }
+        function toYmd(d) {
+            const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), dd = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${dd}`;
+        }
+        function formatPlanWeekLabel(ymd) {
+            const [y, m, d] = ymd.split('-').map(Number);
+            const start = new Date(y, m - 1, d);
+            const end = new Date(y, m - 1, d + 6);
+            const f = (dt) => `${dt.getDate()}.${dt.getMonth() + 1}.${String(dt.getFullYear()).slice(2)}`;
+            return `${f(start)} – ${f(end)}`;
+        }
+        function ensurePlanWeek() {
+            if (!planWeekStart) planWeekStart = toYmd(startOfWeekSunday(new Date()));
+            if ($('planWeekLabel')) $('planWeekLabel').textContent = formatPlanWeekLabel(planWeekStart);
+        }
+        function shiftPlanWeek(dir) {
+            ensurePlanWeek();
+            if (dir === 0) {
+                planWeekStart = toYmd(startOfWeekSunday(new Date()));
+            } else {
+                const [y, m, d] = planWeekStart.split('-').map(Number);
+                const dt = new Date(y, m - 1, d + dir * 7);
+                planWeekStart = toYmd(dt);
+            }
+            loadWorkPlan();
+        }
+        async function loadWorkPlan() {
+            ensurePlanWeek();
+            const hint = $('planHint');
+            try {
+                const { data, error } = await sb.from('work_plan_items')
+                    .select('*')
+                    .eq('week_start', planWeekStart)
+                    .order('day_index')
+                    .order('sort_order')
+                    .order('id');
+                if (error) {
+                    console.warn(error);
+                    planItems = [];
+                    if (hint) {
+                        hint.classList.remove('hidden');
+                        hint.textContent = 'לא ניתן לטעון תוכנית. יש ליצור את הטבלה work_plan_items ב-Supabase (ראה הוראות). · ' + error.message;
+                    }
+                } else {
+                    planItems = data || [];
+                    if (hint) hint.classList.add('hidden');
+                }
+            } catch (e) {
+                planItems = [];
+                if (hint) {
+                    hint.classList.remove('hidden');
+                    hint.textContent = 'שגיאה בטעינת תוכנית: ' + e.message;
+                }
+            }
+            renderWorkPlan();
+        }
+        function renderWorkPlan() {
+            ensurePlanWeek();
+            const canEdit = isAdmin();
+            PLAN_TEAMS.forEach(team => {
+                const host = $(team.el);
+                if (!host) return;
+                host.innerHTML = PLAN_DAYS.map(day => {
+                    const rows = planItems.filter(r => r.team === team.id && Number(r.day_index) === day.i);
+                    const body = rows.length
+                        ? rows.map((r, idx) => `
+                            <tr class="border-b border-slate-100 hover:bg-slate-50">
+                                <td class="px-2 py-1.5 text-center text-slate-500">${idx + 1}</td>
+                                <td class="px-2 py-1.5">${esc(r.region || '')}</td>
+                                <td class="px-2 py-1.5 font-semibold text-slate-800">${esc(r.site_name || '')}</td>
+                                <td class="px-2 py-1.5">${esc(r.problem || '')}</td>
+                                <td class="px-2 py-1.5 text-slate-600">${esc(r.notes || '')}</td>
+                                ${canEdit ? `<td class="px-1 py-1.5 text-center whitespace-nowrap">
+                                    <button type="button" onclick="editPlanItem(${r.id})" class="text-violet-600 hover:text-violet-800 p-1" title="ערוך"><i class="fa-solid fa-pencil text-xs"></i></button>
+                                    <button type="button" onclick="deletePlanItem(${r.id})" class="text-red-500 hover:text-red-700 p-1" title="מחק"><i class="fa-solid fa-trash text-xs"></i></button>
+                                </td>` : ''}
+                            </tr>`).join('')
+                        : `<tr><td colspan="${canEdit ? 6 : 5}" class="px-3 py-3 text-center text-slate-400 text-xs">אין שורות ליום זה</td></tr>`;
+                    return `
+                    <div class="border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="bg-emerald-100 text-emerald-900 px-3 py-2 text-xs font-bold flex items-center justify-between">
+                            <span>${day.label}</span>
+                            ${canEdit ? `<button type="button" onclick="addPlanItem('${team.id}',${day.i})" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold"><i class="fa-solid fa-plus"></i> הוסף</button>` : ''}
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-right">
+                                <thead class="bg-slate-50 text-slate-600">
+                                    <tr>
+                                        <th class="px-2 py-1.5 font-semibold w-10">מס"ד</th>
+                                        <th class="px-2 py-1.5 font-semibold">חטמ"ר</th>
+                                        <th class="px-2 py-1.5 font-semibold">שם האתר</th>
+                                        <th class="px-2 py-1.5 font-semibold">תקלה</th>
+                                        <th class="px-2 py-1.5 font-semibold">הערות</th>
+                                        ${canEdit ? '<th class="px-2 py-1.5 w-14"></th>' : ''}
+                                    </tr>
+                                </thead>
+                                <tbody>${body}</tbody>
+                            </table>
+                        </div>
+                    </div>`;
+                }).join('');
+            });
+        }
+        async function addPlanItem(team, dayIndex) {
+            if (!isAdmin()) return;
+            const site_name = prompt('שם האתר:');
+            if (site_name === null) return;
+            const region = prompt('חטמ"ר:', '') || '';
+            const problem = prompt('תקלה:', '') || '';
+            const notes = prompt('הערות:', '') || '';
+            const sort_order = planItems.filter(r => r.team === team && Number(r.day_index) === dayIndex).length;
+            const row = {
+                team, week_start: planWeekStart, day_index: dayIndex,
+                site_name: site_name.trim(), region: region.trim() || null,
+                problem: problem.trim() || null, notes: notes.trim() || null,
+                sort_order, created_by: me.id
+            };
+            const { error } = await sb.from('work_plan_items').insert(row);
+            if (error) return alert('שגיאה בשמירה: ' + error.message + '\n\nוודא שיצרת את הטבלה ב-Supabase.');
+            loadWorkPlan();
+        }
+        async function editPlanItem(id) {
+            if (!isAdmin()) return;
+            const r = planItems.find(x => x.id === id);
+            if (!r) return;
+            const site_name = prompt('שם האתר:', r.site_name || '');
+            if (site_name === null) return;
+            const region = prompt('חטמ"ר:', r.region || '');
+            if (region === null) return;
+            const problem = prompt('תקלה:', r.problem || '');
+            if (problem === null) return;
+            const notes = prompt('הערות:', r.notes || '');
+            if (notes === null) return;
+            const { error } = await sb.from('work_plan_items').update({
+                site_name: site_name.trim(),
+                region: (region || '').trim() || null,
+                problem: (problem || '').trim() || null,
+                notes: (notes || '').trim() || null
+            }).eq('id', id);
+            if (error) return alert('שגיאה בעדכון: ' + error.message);
+            loadWorkPlan();
+        }
+        async function deletePlanItem(id) {
+            if (!isAdmin()) return;
+            if (!confirm('למחוק שורה זו מהתוכנית?')) return;
+            const { error } = await sb.from('work_plan_items').delete().eq('id', id);
+            if (error) return alert('שגיאה במחיקה: ' + error.message);
+            loadWorkPlan();
+        }
+
+        /* ----- בנק תקלות לשיבוץ לתוכנית ----- */
+        async function loadPlanBank() {
+            const host = $('planBankList');
+            const addBtn = $('addBankBtn');
+            if (addBtn) addBtn.classList.toggle('hidden', !isAdmin());
+            try {
+                const { data, error } = await sb.from('work_plan_bank')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+                if (error) {
+                    planBank = [];
+                    if (host) host.innerHTML = `<p class="text-xs text-amber-700 text-center py-3">יש ליצור את הטבלה work_plan_bank ב-Supabase · ${esc(error.message)}</p>`;
+                    return;
+                }
+                planBank = data || [];
+            } catch (e) {
+                planBank = [];
+                if (host) host.innerHTML = `<p class="text-xs text-red-600 text-center py-3">${esc(e.message)}</p>`;
+                return;
+            }
+            renderPlanBank();
+        }
+        function renderPlanBank() {
+            const host = $('planBankList');
+            if (!host) return;
+            const canEdit = isAdmin();
+            if (!planBank.length) {
+                host.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">הבנק ריק · לחץ "פתח תקלה לבנק" כדי להוסיף</p>';
+                return;
+            }
+            host.innerHTML = `
+                <table class="w-full text-xs text-right">
+                    <thead class="bg-amber-50 text-amber-900">
+                        <tr>
+                            <th class="px-2 py-2 font-semibold">חטמ"ר</th>
+                            <th class="px-2 py-2 font-semibold">שם האתר</th>
+                            <th class="px-2 py-2 font-semibold">תקלה</th>
+                            <th class="px-2 py-2 font-semibold">הערות</th>
+                            ${canEdit ? '<th class="px-2 py-2 font-semibold text-center">שיבוץ / פעולות</th>' : ''}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${planBank.map(r => `
+                        <tr class="border-b border-slate-100 hover:bg-amber-50/40">
+                            <td class="px-2 py-2">${esc(r.region || '')}</td>
+                            <td class="px-2 py-2 font-semibold text-slate-800">${esc(r.site_name || '')}</td>
+                            <td class="px-2 py-2">${esc(r.problem || '')}</td>
+                            <td class="px-2 py-2 text-slate-600">${esc(r.notes || '')}</td>
+                            ${canEdit ? `<td class="px-2 py-2">
+                                <div class="flex flex-wrap items-center justify-center gap-1">
+                                    <select id="bankTeam_${r.id}" class="border border-slate-200 rounded-lg px-1.5 py-1 text-[11px] bg-white">
+                                        <option value="check">צ'ק</option>
+                                        <option value="kad">כ.ד</option>
+                                    </select>
+                                    <select id="bankDay_${r.id}" class="border border-slate-200 rounded-lg px-1.5 py-1 text-[11px] bg-white">
+                                        ${PLAN_DAYS.map(d => `<option value="${d.i}">${d.label}</option>`).join('')}
+                                    </select>
+                                    <button type="button" onclick="assignBankToPlan(${r.id})"
+                                            class="btn-press bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-1 rounded-lg text-[11px] font-bold">שבץ</button>
+                                    <button type="button" onclick="editBankItem(${r.id})" class="text-violet-600 p-1" title="ערוך"><i class="fa-solid fa-pencil"></i></button>
+                                    <button type="button" onclick="deleteBankItem(${r.id})" class="text-red-500 p-1" title="מחק"><i class="fa-solid fa-trash"></i></button>
+                                </div>
+                            </td>` : ''}
+                        </tr>`).join('')}
+                    </tbody>
+                </table>`;
+        }
+        async function addBankItem() {
+            if (!isAdmin()) return;
+            const site_name = prompt('שם האתר:');
+            if (site_name === null || !site_name.trim()) return;
+            const region = prompt('חטמ"ר:', '') || '';
+            const problem = prompt('תקלה:', '') || '';
+            const notes = prompt('הערות:', '') || '';
+            const { error } = await sb.from('work_plan_bank').insert({
+                site_name: site_name.trim(),
+                region: region.trim() || null,
+                problem: problem.trim() || null,
+                notes: notes.trim() || null,
+                created_by: me.id
+            });
+            if (error) return alert('שגיאה: ' + error.message + '\n\nוודא שיצרת את work_plan_bank ב-Supabase.');
+            toast('תקלה נוספה לבנק');
+            loadPlanBank();
+        }
+        async function editBankItem(id) {
+            if (!isAdmin()) return;
+            const r = planBank.find(x => x.id === id);
+            if (!r) return;
+            const site_name = prompt('שם האתר:', r.site_name || '');
+            if (site_name === null) return;
+            const region = prompt('חטמ"ר:', r.region || '');
+            if (region === null) return;
+            const problem = prompt('תקלה:', r.problem || '');
+            if (problem === null) return;
+            const notes = prompt('הערות:', r.notes || '');
+            if (notes === null) return;
+            const { error } = await sb.from('work_plan_bank').update({
+                site_name: site_name.trim(),
+                region: (region || '').trim() || null,
+                problem: (problem || '').trim() || null,
+                notes: (notes || '').trim() || null
+            }).eq('id', id);
+            if (error) return alert('שגיאה: ' + error.message);
+            loadPlanBank();
+        }
+        async function deleteBankItem(id) {
+            if (!isAdmin()) return;
+            if (!confirm('למחוק מהבנק?')) return;
+            const { error } = await sb.from('work_plan_bank').delete().eq('id', id);
+            if (error) return alert('שגיאה: ' + error.message);
+            loadPlanBank();
+        }
+        async function assignBankToPlan(bankId) {
+            if (!isAdmin()) return;
+            ensurePlanWeek();
+            const r = planBank.find(x => x.id === bankId);
+            if (!r) return;
+            const team = $(`bankTeam_${bankId}`)?.value || 'check';
+            const day_index = Number($(`bankDay_${bankId}`)?.value || 0);
+            const sort_order = planItems.filter(x => x.team === team && Number(x.day_index) === day_index).length;
+            const { error: insErr } = await sb.from('work_plan_items').insert({
+                team, week_start: planWeekStart, day_index,
+                site_name: r.site_name, region: r.region, problem: r.problem, notes: r.notes,
+                sort_order, created_by: me.id
+            });
+            if (insErr) return alert('שגיאה בשיבוץ: ' + insErr.message);
+            const { error: delErr } = await sb.from('work_plan_bank').delete().eq('id', bankId);
+            if (delErr) console.warn(delErr);
+            toast('שובץ לתוכנית');
+            await loadWorkPlan();
+            await loadPlanBank();
+        }
+
+        // חזרה מקישור האימות במייל
         const justConfirmed = /type=(signup|email)/.test(location.hash);
         const linkFailed = /error_code=|error=/.test(location.hash);
         boot().then(() => {

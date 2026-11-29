@@ -727,6 +727,49 @@
         </div>
     </div>
 
+    <!-- Bank fault modal (work plan) -->
+    <div id="bankItemModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 md:p-4 hidden modal-overlay">
+        <div class="modal-panel bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-modal max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3.5">
+                <h3 id="bankItemModalTitle" class="text-base md:text-lg font-bold text-slate-900">פתח תקלה לבנק</h3>
+                <button type="button" onclick="closeModal('bankItemModal')" class="text-slate-400 hover:text-slate-600 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 -mt-1">התקלה תישמר בבנק לשיבוץ לתוכנית · לא נפתחת קריאת שירות</p>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">שם אתר / מצלמה *</label>
+                    <input type="text" id="bankSiteName" list="siteList" oninput="onBankSiteInput()" autocomplete="off"
+                           placeholder="התחל להקליד כדי לבחור מהרשימה"
+                           class="input-base w-full border border-slate-200 rounded-xl p-2.5 text-sm bg-slate-50 text-slate-800 placeholder-slate-400">
+                    <p id="bankSiteHint"></p>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">חטמ"ר / חטיבה</label>
+                    <input type="text" id="bankRegion" list="regionList" placeholder="לדוגמה: יהודה"
+                           class="input-base w-full border border-slate-200 rounded-xl p-2.5 text-sm bg-slate-50 text-slate-800 placeholder-slate-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">תקלה *</label>
+                    <textarea id="bankProblem" rows="3" placeholder="תיאור התקלה"
+                              class="input-base w-full border border-slate-200 rounded-xl p-2.5 text-sm bg-slate-50 text-slate-800 placeholder-slate-400"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">הערות</label>
+                    <textarea id="bankNotes" rows="2" placeholder="הערות לשיבוץ / ביצוע"
+                              class="input-base w-full border border-slate-200 rounded-xl p-2.5 text-sm bg-slate-50 text-slate-800 placeholder-slate-400"></textarea>
+                </div>
+                <div class="flex justify-end gap-2.5 pt-1">
+                    <button type="button" onclick="closeModal('bankItemModal')"
+                            class="btn-press bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-semibold transition">ביטול</button>
+                    <button type="button" onclick="saveBankItem()"
+                            class="btn-press bg-amber-500 hover:bg-amber-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-md transition">שמור לבנק</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Edit Call -->
     <div id="editCallModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 md:p-4 hidden modal-overlay">
         <div class="modal-panel bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-modal max-h-[90vh] overflow-y-auto">
@@ -2387,43 +2430,65 @@
                     </tbody>
                 </table>`;
         }
-        async function addBankItem() {
-            if (!isAdmin()) return;
-            const site_name = prompt('שם האתר:');
-            if (site_name === null || !site_name.trim()) return;
-            const region = prompt('חטמ"ר:', '') || '';
-            const problem = prompt('תקלה:', '') || '';
-            const notes = prompt('הערות:', '') || '';
-            const { error } = await sb.from('work_plan_bank').insert({
-                site_name: site_name.trim(),
-                region: region.trim() || null,
-                problem: problem.trim() || null,
-                notes: notes.trim() || null,
-                created_by: me.id
-            });
-            if (error) return alert('שגיאה: ' + error.message + '\n\nוודא שיצרת את work_plan_bank ב-Supabase.');
-            toast('תקלה נוספה לבנק');
-            loadPlanBank();
+        let editingBankId = null;
+        function onBankSiteInput() {
+            const v = $('bankSiteName').value.trim();
+            const hint = $('bankSiteHint');
+            const s = sites.find(x => x["שם האתר"] === v);
+            if (s) {
+                if (s["חטיבה"]) $('bankRegion').value = s["חטיבה"];
+                if (hint) {
+                    hint.textContent = 'נמצא במאגר האתרים';
+                    hint.className = 'text-[11px] text-emerald-600 mt-1.5 font-medium';
+                }
+            } else if (hint) {
+                hint.textContent = v ? 'האתר לא במאגר – יש לבחור מהרשימה' : '';
+                hint.className = 'text-[11px] text-amber-600 mt-1.5 font-medium';
+            }
         }
-        async function editBankItem(id) {
+        function openBankItemModal(existing) {
             if (!isAdmin()) return;
+            editingBankId = existing ? existing.id : null;
+            $('bankItemModalTitle').textContent = existing ? 'עריכת תקלה בבנק' : 'פתח תקלה לבנק';
+            $('bankSiteName').value = existing ? (existing.site_name || '') : '';
+            $('bankRegion').value = existing ? (existing.region || '') : '';
+            $('bankProblem').value = existing ? (existing.problem || '') : '';
+            $('bankNotes').value = existing ? (existing.notes || '') : '';
+            if ($('bankSiteHint')) $('bankSiteHint').textContent = '';
+            if (existing && existing.site_name) onBankSiteInput();
+            $('bankItemModal').classList.remove('hidden');
+        }
+        function addBankItem() { openBankItemModal(null); }
+        function editBankItem(id) {
             const r = planBank.find(x => x.id === id);
-            if (!r) return;
-            const site_name = prompt('שם האתר:', r.site_name || '');
-            if (site_name === null) return;
-            const region = prompt('חטמ"ר:', r.region || '');
-            if (region === null) return;
-            const problem = prompt('תקלה:', r.problem || '');
-            if (problem === null) return;
-            const notes = prompt('הערות:', r.notes || '');
-            if (notes === null) return;
-            const { error } = await sb.from('work_plan_bank').update({
-                site_name: site_name.trim(),
-                region: (region || '').trim() || null,
-                problem: (problem || '').trim() || null,
-                notes: (notes || '').trim() || null
-            }).eq('id', id);
-            if (error) return alert('שגיאה: ' + error.message);
+            if (r) openBankItemModal(r);
+        }
+        async function saveBankItem() {
+            if (!isAdmin()) return;
+            const site_name = $('bankSiteName').value.trim();
+            const region = $('bankRegion').value.trim();
+            const problem = $('bankProblem').value.trim();
+            const notes = $('bankNotes').value.trim();
+            if (!site_name || !problem) return alert('נא למלא שם אתר ותיאור תקלה');
+            if (!sites.some(x => x["שם האתר"] === site_name)) return alert('יש לבחור אתר מהרשימה שבמאגר האתרים');
+            const row = {
+                site_name,
+                region: region || null,
+                problem,
+                notes: notes || null
+            };
+            let error;
+            if (editingBankId) {
+                ({ error } = await sb.from('work_plan_bank').update(row).eq('id', editingBankId));
+            } else {
+                row.created_by = me.id;
+                ({ error } = await sb.from('work_plan_bank').insert(row));
+            }
+            if (error) return alert('שגיאה: ' + error.message + '\n\nוודא שיצרת את work_plan_bank ב-Supabase.');
+            const wasEdit = !!editingBankId;
+            closeModal('bankItemModal');
+            editingBankId = null;
+            toast(wasEdit ? 'עודכן בבנק' : 'תקלה נוספה לבנק');
             loadPlanBank();
         }
         async function deleteBankItem(id) {
